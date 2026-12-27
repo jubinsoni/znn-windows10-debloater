@@ -411,11 +411,14 @@ function Invoke-OptimizeServices {
         'AMD Crash Defender Service' # AMD GPU crash telemetry/recovery
     )
 
+    $perUserTemplates = @('OneSyncSvc', 'CDPUserSvc', 'WpnUserService')
+
     foreach ($svcName in $servicesToDisable) {
         $matchedServices = @(Get-Service -Name "$svcName*" -ErrorAction SilentlyContinue | Where-Object {
             $_.Name -eq $svcName -or $_.Name -like "$svcName`_*"
         })
-        if ($matchedServices.Count -eq 0) {
+
+        if ($matchedServices.Count -eq 0 -and -not ($perUserTemplates -contains $svcName)) {
             Write-Log "Service not found (skipping): $svcName" 'INFO'
             continue
         }
@@ -433,6 +436,14 @@ function Invoke-OptimizeServices {
                     Write-Log "Set-Service failed for $($svc.Name) ($($_.Exception.Message)); attempting registry fallback..." 'WARN'
                     Set-RegistryValueSafe -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$($svc.Name)" -Name 'Start' -Value 4
                 }
+            }
+        }
+
+        # Ensure per-user service templates are also disabled so new session instances don't respawn
+        if ($perUserTemplates -contains $svcName) {
+            $templateRegPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$svcName"
+            if (Test-Path -Path $templateRegPath) {
+                Set-RegistryValueSafe -Path $templateRegPath -Name 'Start' -Value 4
             }
         }
     }
