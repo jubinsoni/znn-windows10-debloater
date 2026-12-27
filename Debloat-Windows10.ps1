@@ -343,6 +343,10 @@ function Invoke-DisableTelemetry {
 
     # Disable Wi-Fi Sense
     Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Microsoft\WcmSvc\wifinetworkmanager\config' -Name 'AutoConnectAllowedOEM' -Value 0
+
+    # Disable Microsoft Edge Startup Boost & Background Mode
+    Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Name 'StartupBoostEnabled' -Value 0
+    Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Name 'BackgroundModeEnabled' -Value 0
 }
 
 function Invoke-DisableCortanaAndWebSearch {
@@ -366,31 +370,69 @@ function Invoke-OptimizeServices {
     Write-Log '--- Disabling Non-Essential Telemetry & Background Services ---' 'INFO'
 
     $servicesToDisable = @(
+        # Telemetry & legacy bloat
         'DiagTrack'         # Connected User Experiences and Telemetry
         'dmwappushservice'  # Device Management Wireless Application Protocol Push
         'MapsBroker'        # Downloaded Maps Manager
         'RetailDemo'        # Retail Demo Service
         'Fax'               # Fax Service
         'RemoteRegistry'    # Remote Registry
+
+        # Unused sync, niche & SSD optimization
+        'OneSyncSvc'        # Sync Host (Mail, Calendar, People)
+        'PhoneSvc'          # Phone Service (Phone Link / telephony)
+        'SEMgrSvc'          # Payments and NFC/SE Manager
+        'SysMain'           # Superfetch (background RAM preloading)
+
+        # Connected devices & notifications
+        'CDPSvc'            # Connected Devices Platform Service (Nearby Sharing / Phone Link)
+        'CDPUserSvc'        # Connected Devices Platform User Service template
+        'WpnService'        # Windows Push Notifications System Service
+        'WpnUserService'    # Windows Push Notifications User Service template
+
+        # Diagnostics & compatibility
+        'DPS'               # Diagnostic Policy Service
+        'WdiServiceHost'    # Diagnostic Service Host
+        'WdiSystemHost'     # Diagnostic System Host
+        'PcaSvc'            # Program Compatibility Assistant Service
+
+        # Network discovery
+        'SSDPSRV'           # SSDP Discovery (UPnP/DLNA)
+        'fdPHost'           # Function Discovery Provider Host
+        'FDResPub'          # Function Discovery Resource Publication
+        'lmhosts'           # TCP/IP NetBIOS Helper
+
+        # Input & printing
+        'TabletInputService'# Touch Keyboard and Handwriting Panel Service
+        'Spooler'           # Print Spooler
+
+        # Vendor-specific background services
+        'LenovoSmartStandby'         # Lenovo Smart Standby
+        'AMD Crash Defender Service' # AMD GPU crash telemetry/recovery
     )
 
     foreach ($svcName in $servicesToDisable) {
-        $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
-        if (-not $svc) {
+        $matchedServices = @(Get-Service -Name "$svcName*" -ErrorAction SilentlyContinue | Where-Object {
+            $_.Name -eq $svcName -or $_.Name -like "$svcName`_*"
+        })
+        if ($matchedServices.Count -eq 0) {
             Write-Log "Service not found (skipping): $svcName" 'INFO'
             continue
         }
 
-        if ($PSCmdlet.ShouldProcess($svcName, 'Stop and set StartupType to Disabled')) {
-            try {
-                if ($svc.Status -eq 'Running') {
-                    Stop-Service -Name $svcName -Force -ErrorAction Stop
+        foreach ($svc in $matchedServices) {
+            if ($PSCmdlet.ShouldProcess($svc.Name, 'Stop and set StartupType to Disabled')) {
+                try {
+                    if ($svc.Status -eq 'Running') {
+                        Stop-Service -Name $svc.Name -Force -ErrorAction Stop
+                    }
+                    Set-Service -Name $svc.Name -StartupType Disabled -ErrorAction Stop
+                    Write-Log "Disabled service: $($svc.Name)" 'SUCCESS'
                 }
-                Set-Service -Name $svcName -StartupType Disabled -ErrorAction Stop
-                Write-Log "Disabled service: $svcName" 'SUCCESS'
-            }
-            catch {
-                Write-Log "Failed to disable service $svcName : $($_.Exception.Message)" 'WARN'
+                catch {
+                    Write-Log "Set-Service failed for $($svc.Name) ($($_.Exception.Message)); attempting registry fallback..." 'WARN'
+                    Set-RegistryValueSafe -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$($svc.Name)" -Name 'Start' -Value 4
+                }
             }
         }
     }
@@ -434,6 +476,21 @@ function Invoke-DisableScheduledTasks {
             }
             catch {
                 Write-Log "Failed to disable scheduled task $taskFullPath : $($_.Exception.Message)" 'WARN'
+            }
+        }
+    }
+
+    # Disable Microsoft Edge Update scheduled tasks
+    $edgeUpdateTasks = @(Get-ScheduledTask -TaskName 'MicrosoftEdgeUpdateTaskMachine*' -ErrorAction SilentlyContinue)
+    foreach ($edgeTask in $edgeUpdateTasks) {
+        $fullName = "$($edgeTask.TaskPath)$($edgeTask.TaskName)"
+        if ($PSCmdlet.ShouldProcess($fullName, 'Disable Scheduled Task')) {
+            try {
+                Disable-ScheduledTask -TaskPath $edgeTask.TaskPath -TaskName $edgeTask.TaskName -ErrorAction Stop | Out-Null
+                Write-Log "Disabled scheduled task: $fullName" 'SUCCESS'
+            }
+            catch {
+                Write-Log "Failed to disable scheduled task $fullName : $($_.Exception.Message)" 'WARN'
             }
         }
     }
