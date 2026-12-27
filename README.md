@@ -1,6 +1,6 @@
-# Windows 10 PowerShell Debloater
+# Windows 10 PowerShell Debloater (Aggressive)
 
-A modular, PowerShell 5.1-compatible script (`Debloat-Windows10.ps1`) to safely remove pre-installed Windows 10 bloatware, reduce telemetry, and clean up the UI without breaking essential Windows features (Microsoft Store, Windows Update, Windows Security/Defender, Calculator, Notepad, Paint, etc.).
+A PowerShell 5.1-compatible script (`Debloat-Windows10.ps1`) that runs in **Aggressive mode** to remove pre-installed Windows 10 bloatware, uninstall OneDrive, disable telemetry, disable Windows Update, and clean up the UI.
 
 ## Quick Start
 
@@ -11,41 +11,30 @@ A modular, PowerShell 5.1-compatible script (`Debloat-Windows10.ps1`) to safely 
    ```
 3. Preview changes first (dry run, no changes made):
    ```powershell
-   .\Debloat-Windows10.ps1 -Preset Balanced -WhatIf
+   .\Debloat-Windows10.ps1 -WhatIf
    ```
-4. Run interactively (shows a menu) or with a preset:
+4. Run the debloater:
    ```powershell
    .\Debloat-Windows10.ps1
-   # or
-   .\Debloat-Windows10.ps1 -Preset Balanced
    ```
 
-## Presets
+## What It Does
 
-| Preset | What it does |
-| :--- | :--- |
-| `Safe` | Removes common bloatware apps (keeps Xbox & OneDrive), disables telemetry registry policies, and disables telemetry scheduled tasks. |
-| `Balanced` | Everything in `Safe`, plus disables Cortana/Bing Start search, disables non-essential telemetry services (`DiagTrack`, `dmwappushservice`, `MapsBroker`, `RetailDemo`, `Fax`, `RemoteRegistry`), and applies clean taskbar/Explorer tweaks. |
-| `Aggressive` | Everything in `Balanced`, plus removes Xbox apps/Game DVR and uninstalls OneDrive. |
+- **Removes All Bloatware Apps:** Removes pre-installed Microsoft UWP bloatware/stubs (Cortana, Bing apps, Mail & Calendar, Alarms, Maps, People, Solitaire, Your Phone, Zune Music/Video, Paint 3D, 3D Viewer, Teams, Xbox apps, etc.) and third-party promotional apps (Candy Crush, Spotify, TikTok, Instagram, Facebook, Netflix, etc.) for all users and provisioned packages. Keeps Microsoft Store, Calculator, Notepad, classic Paint, Windows Security/Defender, and Snip & Sketch.
+- **Disables Windows Update:** Disables Windows Update & Delivery Optimization policies, stops/disables `wuauserv`, `UsoSvc`, `BITS`, `DoSvc`, and `WaaSMedicSvc`, and disables `\Microsoft\Windows\WindowsUpdate\` and `\Microsoft\Windows\UpdateOrchestrator\` scheduled tasks.
+- **Disables Telemetry & Tracking:** Disables diagnostic telemetry (`AllowTelemetry`), Advertising ID, tailored experiences, feedback notifications, Activity History/Timeline, app launch tracking, silent/suggested app installs, consumer features, and Wi-Fi Sense.
+- **Disables Cortana & Start Web Search:** Disables Cortana and Bing web search suggestions in the Start Menu.
+- **Disables Background Services & Tasks:** Disables `DiagTrack`, `dmwappushservice`, `MapsBroker`, `RetailDemo`, `Fax`, `RemoteRegistry`, and CEIP/telemetry scheduled tasks.
+- **Applies UI & Explorer Tweaks:** Shows file extensions, hides Cortana/Task View/People/Meet Now/News & Interests on the taskbar, sets Search to icon-only, and disables Game DVR.
+- **Removes OneDrive:** Stops and uninstalls Microsoft OneDrive and hides it from File Explorer.
 
-## Individual Flags
+## Options
 
-You can mix and match switches instead of using a preset:
-
-- `-RemoveBloatApps` — Removes pre-installed UWP bloatware and provisioned packages.
-- `-DisableTelemetry` — Disables advertising ID, diagnostic telemetry policies, tailored experiences, timeline/activity history, and silent app installs.
-- `-DisableCortanaAndWebSearch` — Disables Cortana and Bing web search in the Start Menu.
-- `-OptimizeServices` — Stops and disables non-essential telemetry/legacy services.
-- `-DisableScheduledTasks` — Disables CEIP and telemetry scheduled tasks.
-- `-ApplyUITweaks` — Shows file extensions, hides People/Task View/Meet Now/Cortana/News & Interests on the taskbar, and sets Search to icon-only.
-- `-RemoveOneDrive` — Stops and uninstalls Microsoft OneDrive.
-- `-KeepXbox` — Preserves Xbox apps and Game Bar.
-- `-SkipRestorePoint` — Skips creating a System Restore Point before applying changes.
 - `-WhatIf` — Previews all actions without modifying the system.
+- `-SkipRestorePoint` — Skips creating a System Restore Point before applying changes.
 - `-LogPath <path>` — Custom path for the log file (defaults to `debloat_<timestamp>.log` in the script folder).
 
 ## Safety & Reversibility
 
 - **System Restore Point:** Automatically attempts to create a restore point (`Before Windows 10 Debloat`) before making changes (unless `-SkipRestorePoint` or `-WhatIf` is used).
 - **Logging:** Every action and warning is logged to `debloat_<timestamp>.log`.
-- **Reinstalling Store Apps:** Any removed Microsoft Store app can be reinstalled later from the Microsoft Store.

@@ -1,44 +1,15 @@
 <#
 .SYNOPSIS
-    Modular, safe Windows 10 debloater script for PowerShell 5.1+.
+    Aggressive Windows 10 debloater script for PowerShell 5.1+.
 
 .DESCRIPTION
-    Removes pre-installed bloatware apps, disables telemetry and diagnostic tracking,
-    disables Cortana/Bing web search in Start, disables non-essential telemetry services
-    and scheduled tasks, applies clean Explorer/UI tweaks, and optionally removes OneDrive.
+    Aggressively removes pre-installed bloatware apps (including Xbox apps),
+    uninstalls OneDrive, disables telemetry and diagnostic tracking, disables
+    Cortana/Bing web search in Start, disables Windows Update services/tasks/policies,
+    disables non-essential background services and scheduled tasks, and applies
+    clean Explorer/UI tweaks.
 
     Supports -WhatIf (dry run), -Confirm, logging, and automatic System Restore Point creation.
-    Run with no parameters for an interactive menu, or pass -Preset / individual switches.
-
-.PARAMETER Preset
-    Predefined configuration profile:
-    - Safe       : Removes common bloatware apps (keeps Xbox & OneDrive), disables telemetry & tasks.
-    - Balanced   : Safe + Cortana/Bing search off, UI/Explorer tweaks, and telemetry services disabled.
-    - Aggressive : Balanced + removes Xbox apps and OneDrive.
-
-.PARAMETER RemoveBloatApps
-    Remove pre-installed bloatware AppxPackages and provisioned packages.
-
-.PARAMETER DisableTelemetry
-    Apply privacy and telemetry registry policies (diagnostic data, advertising ID, tailored experiences, etc.).
-
-.PARAMETER DisableCortanaAndWebSearch
-    Disable Cortana and Bing web search suggestions in the Start Menu.
-
-.PARAMETER OptimizeServices
-    Disable telemetry and unnecessary background services (DiagTrack, dmwappushservice, MapsBroker, RetailDemo, Fax).
-
-.PARAMETER DisableScheduledTasks
-    Disable Windows telemetry and Customer Experience Improvement Program (CEIP) scheduled tasks.
-
-.PARAMETER ApplyUITweaks
-    Clean up taskbar (hide People, News & Interests, Meet Now, Cortana button) and show file extensions.
-
-.PARAMETER RemoveOneDrive
-    Uninstall Microsoft OneDrive (only runs when explicitly requested or with -Preset Aggressive).
-
-.PARAMETER KeepXbox
-    Preserve Xbox apps and Game Bar even when removing bloatware.
 
 .PARAMETER SkipRestorePoint
     Skip creating a System Restore Point before making changes.
@@ -47,31 +18,16 @@
     Custom path for the execution log file. Defaults to a timestamped log in the script directory.
 
 .EXAMPLE
-    .\Debloat-Windows10.ps1 -Preset Balanced -WhatIf
-    Preview all changes in the Balanced preset without modifying the system.
+    .\Debloat-Windows10.ps1 -WhatIf
+    Preview all aggressive debloat changes without modifying the system.
 
 .EXAMPLE
-    .\Debloat-Windows10.ps1 -Preset Safe
-    Run the Safe preset (creates a restore point first).
-
-.EXAMPLE
-    .\Debloat-Windows10.ps1 -RemoveBloatApps -DisableTelemetry -KeepXbox
-    Run only app removal and telemetry tweaks while keeping Xbox apps.
+    .\Debloat-Windows10.ps1
+    Run the aggressive Windows 10 debloater (creates a restore point first).
 #>
 
-[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
+[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
 param(
-    [ValidateSet('Safe', 'Balanced', 'Aggressive')]
-    [string]$Preset,
-
-    [switch]$RemoveBloatApps,
-    [switch]$DisableTelemetry,
-    [switch]$DisableCortanaAndWebSearch,
-    [switch]$OptimizeServices,
-    [switch]$DisableScheduledTasks,
-    [switch]$ApplyUITweaks,
-    [switch]$RemoveOneDrive,
-    [switch]$KeepXbox,
     [switch]$SkipRestorePoint,
 
     [string]$LogPath
@@ -177,28 +133,36 @@ function New-SafetyRestorePoint {
 #region Debloat Modules
 function Invoke-RemoveBloatApps {
     [CmdletBinding(SupportsShouldProcess = $true)]
-    param(
-        [switch]$PreserveXbox
-    )
+    param()
 
-    Write-Log '--- Starting Bloatware App Removal ---' 'INFO'
+    Write-Log '--- Starting Aggressive Bloatware App Removal ---' 'INFO'
 
-    # Safe-to-remove preinstalled apps (keeps Store, Calculator, Notepad, Paint, Camera, Defender, Snip & Sketch)
+    # Remove all preinstalled bloatware & promotional apps (keeps Store, Calculator, Notepad, Paint, Defender, Snip & Sketch)
     $bloatApps = @(
-        # Microsoft bloat / stubs
+        # Microsoft bloat / stubs / bundled apps
         'Microsoft.3DBuilder'
         'Microsoft.549981C3F5F10' # Cortana app
+        'Microsoft.Advertising.Xaml'
         'Microsoft.BingFinance'
+        'Microsoft.BingFoodAndDrink'
+        'Microsoft.BingHealthAndFitness'
         'Microsoft.BingNews'
         'Microsoft.BingSports'
+        'Microsoft.BingTranslator'
+        'Microsoft.BingTravel'
         'Microsoft.BingWeather'
+        'Microsoft.CommsPhone'
+        'Microsoft.ConnectivityStore'
         'Microsoft.GetHelp'
         'Microsoft.Getstarted'
         'Microsoft.Messaging'
         'Microsoft.Microsoft3DViewer'
         'Microsoft.MicrosoftOfficeHub'
+        'Microsoft.MicrosoftPowerBIForWindows'
         'Microsoft.MicrosoftSolitaireCollection'
+        'Microsoft.MinecraftUWP'
         'Microsoft.MixedReality.Portal'
+        'Microsoft.MSPaint' # Paint 3D (classic Win32 mspaint.exe remains)
         'Microsoft.NetworkSpeedTest'
         'Microsoft.News'
         'Microsoft.Office.OneNote'
@@ -210,12 +174,24 @@ function Invoke-RemoveBloatApps {
         'Microsoft.Todos'
         'Microsoft.Wallet'
         'Microsoft.Whiteboard'
+        'Microsoft.WindowsAlarms'
+        'Microsoft.WindowsCommunicationsApps' # Mail and Calendar
         'Microsoft.WindowsFeedbackHub'
         'Microsoft.WindowsMaps'
         'Microsoft.WindowsSoundRecorder'
         'Microsoft.YourPhone'
         'Microsoft.ZuneMusic'
         'Microsoft.ZuneVideo'
+        'MicrosoftTeams'
+        'MSTeams'
+
+        # Xbox & gaming bloat
+        'Microsoft.XboxApp'
+        'Microsoft.XboxGameOverlay'
+        'Microsoft.XboxGamingOverlay'
+        'Microsoft.XboxIdentityProvider'
+        'Microsoft.XboxSpeechToTextOverlay'
+        'Microsoft.Xbox.TCUI'
 
         # Third-party promotional / stub apps
         '*.CandyCrush*'
@@ -226,33 +202,34 @@ function Invoke-RemoveBloatApps {
         '*.MarchofEmpires'
         '*.SlingTV'
         '*.Twitter'
-        '*DolbyAccess*'
-        '*EclipseManager*'
         '*ActiproSoftwareLLC*'
         '*AdobePhotoshopExpress*'
+        '*Asphalt*'
+        '*DolbyAccess*'
+        '*DrawboardPDF*'
         '*Duolingo*'
+        '*EclipseManager*'
         '*Facebook*'
         '*Flipboard*'
         '*Instagram*'
+        '*Keeper*'
+        '*King.com*'
+        '*Netflix*'
+        '*NYTCrossword*'
         '*PandoraMediaInc*'
+        '*PhototasticCollage*'
         '*PicsArt*'
+        '*Plex*'
+        '*Polarr*'
+        '*Roblox*'
+        '*RoyalRevolt*'
+        '*Shazam*'
         '*SpotifyAB.SpotifyMusic*'
         '*TikTok*'
+        '*Viber*'
+        '*WinZip*'
         '*Wunderlist*'
     )
-
-    if (-not $PreserveXbox) {
-        $bloatApps += @(
-            'Microsoft.XboxApp'
-            'Microsoft.XboxGameOverlay'
-            'Microsoft.XboxGamingOverlay'
-            'Microsoft.XboxSpeechToTextOverlay'
-            'Microsoft.Xbox.TCUI'
-        )
-    }
-    else {
-        Write-Log 'Preserving Xbox apps (-KeepXbox enabled).' 'INFO'
-    }
 
     $isAdmin = Test-IsAdministrator
     $allInstalled = if ($isAdmin) {
@@ -464,9 +441,7 @@ function Invoke-DisableScheduledTasks {
 
 function Invoke-ApplyUITweaks {
     [CmdletBinding(SupportsShouldProcess = $true)]
-    param(
-        [switch]$PreserveXbox
-    )
+    param()
 
     Write-Log '--- Applying UI & Explorer Tweaks ---' 'INFO'
 
@@ -486,10 +461,77 @@ function Invoke-ApplyUITweaks {
     Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Feeds' -Name 'EnableFeeds' -Value 0
     Set-RegistryValueSafe -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Feeds' -Name 'ShellFeedsTaskbarViewMode' -Value 2
 
-    if (-not $PreserveXbox) {
-        # Disable Game DVR background recording
-        Set-RegistryValueSafe -Path 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled' -Value 0
-        Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' -Name 'AllowGameDVR' -Value 0
+    # Disable Game DVR background recording
+    Set-RegistryValueSafe -Path 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled' -Value 0
+    Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' -Name 'AllowGameDVR' -Value 0
+}
+
+function Invoke-DisableWindowsUpdate {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param()
+
+    Write-Log '--- Disabling Windows Update Services, Tasks & Policies ---' 'INFO'
+
+    # Disable Windows Update & Delivery Optimization policies
+    Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -Name 'NoAutoUpdate' -Value 1
+    Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -Name 'AUOptions' -Value 1
+    Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name 'DoNotConnectToWindowsUpdateInternetLocations' -Value 1
+    Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name 'DisableWindowsUpdateAccess' -Value 1
+    Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name 'ExcludeWUDriversInQualityUpdate' -Value 1
+    Set-RegistryValueSafe -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Value 0
+
+    # Stop and disable Windows Update related services
+    $wuServices = @(
+        'wuauserv'      # Windows Update
+        'UsoSvc'        # Update Orchestrator Service
+        'BITS'          # Background Intelligent Transfer Service
+        'DoSvc'         # Delivery Optimization
+        'WaaSMedicSvc'  # Windows Update Medic Service
+    )
+
+    foreach ($svcName in $wuServices) {
+        $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
+        if (-not $svc) {
+            Write-Log "Service not found (skipping): $svcName" 'INFO'
+            continue
+        }
+
+        if ($PSCmdlet.ShouldProcess($svcName, 'Stop and disable Windows Update service')) {
+            try {
+                if ($svc.Status -eq 'Running') {
+                    Stop-Service -Name $svcName -Force -ErrorAction Stop
+                }
+                Set-Service -Name $svcName -StartupType Disabled -ErrorAction Stop
+                Write-Log "Disabled Windows Update service: $svcName" 'SUCCESS'
+            }
+            catch {
+                # Fallback via service registry key (needed for protected services like WaaSMedicSvc)
+                Write-Log "Set-Service failed for $svcName ($($_.Exception.Message)); attempting registry fallback..." 'WARN'
+                Set-RegistryValueSafe -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$svcName" -Name 'Start' -Value 4
+            }
+        }
+    }
+
+    # Disable Windows Update & UpdateOrchestrator scheduled tasks
+    $wuTaskPaths = @(
+        '\Microsoft\Windows\WindowsUpdate\'
+        '\Microsoft\Windows\UpdateOrchestrator\'
+    )
+
+    foreach ($taskFolder in $wuTaskPaths) {
+        $folderTasks = @(Get-ScheduledTask -TaskPath $taskFolder -ErrorAction SilentlyContinue)
+        foreach ($task in $folderTasks) {
+            $fullName = "$($task.TaskPath)$($task.TaskName)"
+            if ($PSCmdlet.ShouldProcess($fullName, 'Disable Windows Update Scheduled Task')) {
+                try {
+                    Disable-ScheduledTask -TaskPath $task.TaskPath -TaskName $task.TaskName -ErrorAction Stop | Out-Null
+                    Write-Log "Disabled scheduled task: $fullName" 'SUCCESS'
+                }
+                catch {
+                    Write-Log "Failed to disable scheduled task $fullName : $($_.Exception.Message)" 'WARN'
+                }
+            }
+        }
     }
 }
 
@@ -532,78 +574,15 @@ function Invoke-RemoveOneDrive {
 }
 #endregion
 
-#region Preset & Interactive Menu
-function Show-InteractiveMenu {
-    Clear-Host
-    Write-Host '============================================================' -ForegroundColor Cyan
-    Write-Host '              Windows 10 PowerShell Debloater               ' -ForegroundColor Cyan
-    Write-Host '============================================================' -ForegroundColor Cyan
-    Write-Host ''
-    Write-Host '  [1] Safe Preset       (Bloat apps [keeps Xbox/OneDrive], Telemetry, Tasks)'
-    Write-Host '  [2] Balanced Preset   (Safe + Cortana/Bing off, Services, UI Tweaks)'
-    Write-Host '  [3] Aggressive Preset (Balanced + Remove Xbox apps & OneDrive)'
-    Write-Host '  [4] Dry Run           (Preview Balanced Preset with -WhatIf)'
-    Write-Host '  [Q] Quit'
-    Write-Host ''
-    $choice = Read-Host 'Select an option (1-4, Q)'
-    return $choice
-}
-
-$hasExplicitFlags = $Preset -or $RemoveBloatApps -or $DisableTelemetry -or $DisableCortanaAndWebSearch -or
-                    $OptimizeServices -or $DisableScheduledTasks -or $ApplyUITweaks -or $RemoveOneDrive
-
+#region Execution (Aggressive Mode)
 $runWhatIf = $WhatIfPreference
 
-if (-not $hasExplicitFlags) {
-    $selection = Show-InteractiveMenu
-    switch ($selection.ToUpper()) {
-        '1' { $Preset = 'Safe' }
-        '2' { $Preset = 'Balanced' }
-        '3' { $Preset = 'Aggressive' }
-        '4' { $Preset = 'Balanced'; $runWhatIf = $true }
-        'Q' { Write-Host 'Cancelled by user.'; exit 0 }
-        default { Write-Host 'Invalid selection. Exiting.' -ForegroundColor Red; exit 1 }
-    }
-}
-
-switch ($Preset) {
-    'Safe' {
-        $RemoveBloatApps = $true
-        $DisableTelemetry = $true
-        $DisableScheduledTasks = $true
-        $KeepXbox = $true
-    }
-    'Balanced' {
-        $RemoveBloatApps = $true
-        $DisableTelemetry = $true
-        $DisableCortanaAndWebSearch = $true
-        $OptimizeServices = $true
-        $DisableScheduledTasks = $true
-        $ApplyUITweaks = $true
-        $KeepXbox = $true
-    }
-    'Aggressive' {
-        $RemoveBloatApps = $true
-        $DisableTelemetry = $true
-        $DisableCortanaAndWebSearch = $true
-        $OptimizeServices = $true
-        $DisableScheduledTasks = $true
-        $ApplyUITweaks = $true
-        $RemoveOneDrive = $true
-        if (-not $PSBoundParameters.ContainsKey('KeepXbox')) {
-            $KeepXbox = $false
-        }
-    }
-}
-#endregion
-
-#region Execution
 if (-not $runWhatIf -and -not (Test-IsAdministrator)) {
     Write-Log 'Administrator privileges are required to apply system changes. Re-run PowerShell as Administrator, or use -WhatIf to preview.' 'ERROR'
     exit 1
 }
 
-Write-Log "Windows 10 Debloater started. Log file: $LogPath" 'INFO'
+Write-Log "Windows 10 Aggressive Debloater started. Log file: $LogPath" 'INFO'
 if ($runWhatIf) {
     Write-Log 'Running in DRY RUN (-WhatIf) mode. No changes will be made.' 'WARN'
 }
@@ -612,27 +591,14 @@ if (-not $runWhatIf) {
     New-SafetyRestorePoint -WhatIf:$runWhatIf
 }
 
-if ($RemoveBloatApps) {
-    Invoke-RemoveBloatApps -PreserveXbox:$KeepXbox -WhatIf:$runWhatIf
-}
-if ($DisableTelemetry) {
-    Invoke-DisableTelemetry -WhatIf:$runWhatIf
-}
-if ($DisableCortanaAndWebSearch) {
-    Invoke-DisableCortanaAndWebSearch -WhatIf:$runWhatIf
-}
-if ($OptimizeServices) {
-    Invoke-OptimizeServices -WhatIf:$runWhatIf
-}
-if ($DisableScheduledTasks) {
-    Invoke-DisableScheduledTasks -WhatIf:$runWhatIf
-}
-if ($ApplyUITweaks) {
-    Invoke-ApplyUITweaks -PreserveXbox:$KeepXbox -WhatIf:$runWhatIf
-}
-if ($RemoveOneDrive) {
-    Invoke-RemoveOneDrive -WhatIf:$runWhatIf
-}
+Invoke-RemoveBloatApps -WhatIf:$runWhatIf
+Invoke-DisableTelemetry -WhatIf:$runWhatIf
+Invoke-DisableCortanaAndWebSearch -WhatIf:$runWhatIf
+Invoke-OptimizeServices -WhatIf:$runWhatIf
+Invoke-DisableScheduledTasks -WhatIf:$runWhatIf
+Invoke-ApplyUITweaks -WhatIf:$runWhatIf
+Invoke-DisableWindowsUpdate -WhatIf:$runWhatIf
+Invoke-RemoveOneDrive -WhatIf:$runWhatIf
 
-Write-Log 'Windows 10 Debloater finished! A system restart is recommended for all changes to take effect.' 'SUCCESS'
+Write-Log 'Windows 10 Aggressive Debloater finished! A system restart is recommended for all changes to take effect.' 'SUCCESS'
 #endregion
